@@ -895,7 +895,7 @@ function tankCleaningContent(sv) {
 function mineralTubeCleaningContent(sv) {
   return {
     title: sv ? 'Rengöring av mineralslang' : 'Cleaning of mineral tube',
-    note: sv ? 'Görs kvartalsvis. Löser upp kristaller i mineralslangen.' : 'Do this quarterly. It dissolves crystals in the mineral tube.',
+    note: sv ? 'Kontrollera slangen kvartalsvis. Om det finns kristallbildning, följ instruktionen nedan.' : 'Check the tube quarterly. If there is any crystallization, follow the procedure below.',
     groups: sv ? [
     { title: '', items: [
       'Skruva loss doseringspumpen och dess nedre del från mineralburken.',

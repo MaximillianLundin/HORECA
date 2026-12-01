@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "content_version": "2026-10-28-1",
+  "content_version": "2026-12-01-1",
   "product": {
     "slug": "cafe_station_1",
     "name": "Café Station 1™",
@@ -29,7 +29,7 @@
     },
     {
       "slug": "taste_bad",
-      "title": "Kaffet smakar fel",
+      "title": "TDS eller mineralnivån stämmer inte",
       "icon": "flask",
       "sort_order": 2,
       "start_step": "tasteBad1",
@@ -171,7 +171,7 @@
           "type": "primary"
         },
         {
-          "label": "Kaffet smakar fel",
+          "label": "TDS eller mineralnivån stämmer inte",
           "next": "step:tasteBad1",
           "type": "primary"
         },
@@ -397,20 +397,15 @@
       ]
     },
     "tasteBad1": {
-      "question": "Hur är kaffet fel?",
+      "question": "Vad ser du?",
       "help_text": "Välj det som bäst beskriver problemet.",
       "image": null,
       "image_alt": null,
       "safety_warning": null,
       "options": [
         {
-          "label": "Kaffet smakar väldigt platt",
+          "label": "TDS stämmer inte med doseringsnivån i appen",
           "next": "solution:tasteBad_sol_flat",
-          "type": "primary"
-        },
-        {
-          "label": "Kaffet smakar väldigt syrligt",
-          "next": "solution:tasteBad_sol_acidic",
           "type": "primary"
         },
         {
@@ -653,6 +648,16 @@
         {
           "label": "Pumpen lyser inte alls",
           "next": "solution:lights_sol_dosing",
+          "type": "primary"
+        },
+        {
+          "label": "Kontrollera om doseringspumpen tillsätter mineral",
+          "next": "solution:tasteBad_sol_acidic",
+          "type": "primary"
+        },
+        {
+          "label": "Mineralslangen är blockerad av kristaller",
+          "next": "solution:tasteBad_declog",
           "type": "primary"
         },
         {
@@ -1720,8 +1725,8 @@
       }
     },
     "tasteBad_sol_flat": {
-      "title": "Kaffet smakar platt — kontrollera doseringsnivån först",
-      "intro": "Platt kaffe beror oftast på att mineralnivån är för hög. Börja med att kontrollera vilken doseringsnivå som är inställd i Bluewater-appen.",
+      "title": "För hög mineralnivå — kontrollera doseringsnivån först",
+      "intro": "En för hög mineralnivå beror oftast på doseringsnivån. Börja med att kontrollera vilken doseringsnivå som är inställd i Bluewater-appen.",
       "estimated_time_minutes": null,
       "severity": null,
       "safety_warning": null,
@@ -1772,8 +1777,8 @@
       ]
     },
     "tasteBad_sol_acidic": {
-      "title": "Kaffet smakar syrligt — mineraldoseringen är för låg",
-      "intro": "Syrligt kaffe beror oftast på att för lite mineral tillsätts i vattnet. Välj var du vill börja:",
+      "title": "Mineraldoseringen är för låg",
+      "intro": "För lite mineral kan tillsättas i vattnet. Välj var du vill börja:",
       "estimated_time_minutes": null,
       "severity": null,
       "safety_warning": null,
