@@ -404,7 +404,7 @@
       "safety_warning": null,
       "options": [
         {
-          "label": "TDS stämmer inte med doseringsnivån i appen",
+          "label": "TDS stämmer inte med förväntade värden",
           "next": "solution:tasteBad_sol_flat",
           "type": "primary"
         },
@@ -2595,6 +2595,14 @@
         {
           "number": 3,
           "text": "Vänta 10 sekunder och titta på den blå lampan på toppen av doseringspumpen — den ska börja snurra.",
+          "image": null,
+          "gif": null,
+          "audio": null,
+          "badge": null
+        },
+        {
+          "number": 4,
+          "text": "Medan tanken fylls, håll mineralslangen lätt mellan fingrarna. Du ska känna en liten puls varje gång pumpen doserar.",
           "image": null,
           "gif": null,
           "audio": null,

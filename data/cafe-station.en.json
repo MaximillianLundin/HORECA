@@ -404,7 +404,7 @@
       "safety_warning": null,
       "options": [
         {
-          "label": "TDS doesn't match the dosing level set in the app",
+          "label": "TDS doesn't match the expected values",
           "next": "solution:tasteBad_sol_flat",
           "type": "primary"
         },
@@ -2775,6 +2775,14 @@
         {
           "number": 3,
           "text": "Wait 10 seconds and watch the blue light on top of the dosing pump — it should start spinning.",
+          "image": null,
+          "gif": null,
+          "audio": null,
+          "badge": null
+        },
+        {
+          "number": 4,
+          "text": "While the tank fills, hold the mineral tube lightly between your fingers. You should feel a small pulse each time the pump doses.",
           "image": null,
           "gif": null,
           "audio": null,
