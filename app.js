@@ -523,6 +523,7 @@ function renderTarget(target) {
   if (target === 'intake') return renderIntake();
   if (target === 'maintenance') return renderMaintenance();
   if (target === 'maintenance:tank') return renderTankCleaning();
+  if (target === 'maintenance:mineral') return renderMineralTubeCleaning();
   if (target === 'install') return renderInstallationPicker();
   if (target === 'install:cafe_station') return renderInstallationVideo();
   if (target === 'privacy') return renderPrivacy();
@@ -804,6 +805,7 @@ function renderMaintenance() {
   ];
   const quarterlyTitle = sv ? 'Kvartalsvis' : 'Quarterly';
   const tank = tankCleaningContent(sv);
+  const mineral = mineralTubeCleaningContent(sv);
   const techNote = sv
     ? 'Filterbyten och membranservice utförs av certifierad tekniker — kontakta din distributör för service.'
     : 'Filter replacements and membrane servicing are performed by a certified technician — contact your distributor for service.';
@@ -824,6 +826,7 @@ function renderMaintenance() {
     <div class="maint-section">
       <div class="maint-freq">${ICON.calendar}${esc(quarterlyTitle)}</div>
       <button class="maint-link" id="tankCleaningBtn"><span>${esc(tank.title)}</span>${ICON.chevron}</button>
+      <button class="maint-link" id="mineralCleaningBtn"><span>${esc(mineral.title)}</span>${ICON.chevron}</button>
     </div>
     <div class="maint-section">
       <div class="maint-freq">${ICON.bottle}${esc(replTitle)}</div>
@@ -832,6 +835,7 @@ function renderMaintenance() {
     <div class="callout callout-info">${ICON.info}<span>${esc(techNote)}</span></div>`;
   bindBack();
   document.getElementById('tankCleaningBtn').onclick = () => navTo('maintenance:tank');
+  document.getElementById('mineralCleaningBtn').onclick = () => navTo('maintenance:mineral');
 }
 
 // Quarterly cleaning of the pressureless tank (own page, opened from the Maintenance guide)
@@ -886,9 +890,37 @@ function tankCleaningContent(sv) {
   };
 }
 
-function renderTankCleaning() {
+// Quarterly cleaning of the mineral tube (own page, opened from the Maintenance guide).
+// Same steps as the troubleshooting solution "tasteBad_declog" in the knowledge JSON.
+function mineralTubeCleaningContent(sv) {
+  return {
+    title: sv ? 'Rengöring av mineralslang' : 'Cleaning of mineral tube',
+    note: sv ? 'Kontrollera slangen kvartalsvis. Om det finns kristallbildning, följ instruktionen nedan.' : 'Check the tube quarterly. If there is any crystallization, follow the procedure below.',
+    groups: sv ? [
+    { title: '', items: [
+      'Skruva loss doseringspumpen och dess nedre del från mineralburken.',
+      'Koppla loss utlopps-mineralslangen från backventilen och håll en tom kopp under.',
+      'Häll upp en kopp hett vatten (te-temperatur).',
+      'Sänk ner mineral-inloppsslangen i det heta vattnet.',
+      'Tryck på den blå knappen tills pumpen primar (grön lampa), och flusha sedan det heta vattnet genom systemet. Detta löser upp kristallerna.',
+    ] },
+  ] : [
+    { title: '', items: [
+      'Unscrew the dosing pump and its bottom part from the mineral jug.',
+      'Disconnect the outlet mineral tube from the check valve and hold an empty cup under it.',
+      'Pour a cup of hot water (tea temperature).',
+      'Lower the mineral inlet tube into the hot water.',
+      'Press the blue button until the pump primes (green light), then flush the hot water through the system. This dissolves the crystals.',
+    ] },
+  ],
+  };
+}
+
+function renderTankCleaning() { renderCleaningPage(tankCleaningContent(isSv())); }
+function renderMineralTubeCleaning() { renderCleaningPage(mineralTubeCleaningContent(isSv())); }
+
+function renderCleaningPage(c) {
   animateCard();
-  const c = tankCleaningContent(isSv());
   const li = items => items.map(i => typeof i === 'string'
     ? `<li>${esc(i)}</li>`
     : `<li class="${i.important ? 'maint-important' : ''}">${esc(i.text)}</li>`).join('');
@@ -897,7 +929,7 @@ function renderTankCleaning() {
     const start = stepNo;
     stepNo += g.items.length;
     return `<div class="maint-section">
-      <div class="maint-freq">${esc(g.title)}</div>
+      ${g.title ? `<div class="maint-freq">${esc(g.title)}</div>` : ''}
       <ol class="maint-steps" start="${start}">${li(g.items)}</ol>
     </div>`;
   }).join('');

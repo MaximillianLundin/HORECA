@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "content_version": "2026-10-28-1",
+  "content_version": "2026-12-01-1",
   "product": {
     "slug": "cafe_station_1",
     "name": "Café Station 1™",
@@ -29,7 +29,7 @@
     },
     {
       "slug": "taste_bad",
-      "title": "Coffee is tasting off",
+      "title": "TDS or mineral level is off",
       "icon": "flask",
       "sort_order": 2,
       "start_step": "tasteBad1",
@@ -171,7 +171,7 @@
           "type": "primary"
         },
         {
-          "label": "Coffee is tasting off",
+          "label": "TDS or mineral level is off",
           "next": "step:tasteBad1",
           "type": "primary"
         },
@@ -397,20 +397,15 @@
       ]
     },
     "tasteBad1": {
-      "question": "How is the coffee off?",
+      "question": "What do you see?",
       "help_text": "Choose what best describes the problem.",
       "image": null,
       "image_alt": null,
       "safety_warning": null,
       "options": [
         {
-          "label": "Coffee is tasting very flat",
+          "label": "TDS doesn't match the expected values",
           "next": "solution:tasteBad_sol_flat",
-          "type": "primary"
-        },
-        {
-          "label": "Coffee is tasting very acidic",
-          "next": "solution:tasteBad_sol_acidic",
           "type": "primary"
         },
         {
@@ -658,6 +653,16 @@
         {
           "label": "The pump has no light at all",
           "next": "solution:lights_sol_dosing",
+          "type": "primary"
+        },
+        {
+          "label": "Check if the dosing pump is adding minerals",
+          "next": "solution:tasteBad_sol_acidic",
+          "type": "primary"
+        },
+        {
+          "label": "The mineral tube is blocked by crystals",
+          "next": "solution:tasteBad_declog",
           "type": "primary"
         },
         {
@@ -1774,8 +1779,8 @@
       }
     },
     "tasteBad_sol_flat": {
-      "title": "Coffee tasting flat — check the dosing level first",
-      "intro": "Flat coffee is usually caused by the mineral level being too high. Start by checking what dosing level is set in the Bluewater app.",
+      "title": "Mineral level too high — check the dosing level first",
+      "intro": "A mineral level that is too high is usually caused by the dosing level setting. Start by checking what dosing level is set in the Bluewater app.",
       "estimated_time_minutes": null,
       "severity": null,
       "safety_warning": null,
@@ -1826,8 +1831,8 @@
       ]
     },
     "tasteBad_sol_acidic": {
-      "title": "Coffee tasting acidic — mineral dosing is too low",
-      "intro": "Acidic coffee usually means not enough minerals are being added to the water. Choose where to start:",
+      "title": "Mineral dosing is too low",
+      "intro": "Too few minerals may be added to the water. Choose where to start:",
       "estimated_time_minutes": null,
       "severity": null,
       "safety_warning": null,
@@ -2770,6 +2775,14 @@
         {
           "number": 3,
           "text": "Wait 10 seconds and watch the blue light on top of the dosing pump — it should start spinning.",
+          "image": null,
+          "gif": null,
+          "audio": null,
+          "badge": null
+        },
+        {
+          "number": 4,
+          "text": "While the tank fills, hold the mineral tube lightly between your fingers. You should feel a small pulse each time the pump doses.",
           "image": null,
           "gif": null,
           "audio": null,
