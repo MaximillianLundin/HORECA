@@ -6,7 +6,7 @@ const PRIVACY_TEXT = {
     updated: 'Uppdaterad 4 september 2026',
     sections: [
       { h: 'Vem som ansvarar', p: [
-        'Bluewater Group AB (”Bluewater”, ”vi”) är personuppgiftsansvarig för de uppgifter som behandlas i Café Station Support. Frågor om dina uppgifter: support@bluewatergroup.com.',
+        'Bluewater Group AB (”Bluewater”, ”vi”) är personuppgiftsansvarig för de uppgifter som behandlas i Bluewater Horeca Support App. Frågor om dina uppgifter: support@bluewatergroup.com.',
       ]},
       { h: 'Vad vi samlar in och varför', p: [
         'Guiden kräver inget konto och frågar aldrig efter namn, e-post eller telefonnummer.',
@@ -40,7 +40,7 @@ const PRIVACY_TEXT = {
     updated: 'Last updated 4 September 2026',
     sections: [
       { h: 'Who is responsible', p: [
-        'Bluewater Group AB (“Bluewater”, “we”) is the data controller for the data processed in Café Station Support. Questions about your data: support@bluewatergroup.com.',
+        'Bluewater Group AB (“Bluewater”, “we”) is the data controller for the data processed in Bluewater Horeca Support App. Questions about your data: support@bluewatergroup.com.',
       ]},
       { h: 'What we collect and why', p: [
         'The guide works without an account and never asks for your name, email or phone number.',
