@@ -611,7 +611,7 @@ function renderPrivacy() {
     ${backBtnHtml()}
     <div class="privacy">
       <h2>${esc(P.title)}</h2>
-      <p class="eyebrow">Café Station Support · ${esc(P.updated)}</p>
+      <p class="eyebrow">Bluewater Horeca Support App · ${esc(P.updated)}</p>
       ${P.sections.map(sec => `<h3>${esc(sec.h)}</h3>${sec.p.map(t => `<p>${esc(t)}</p>`).join('')}`).join('')}
     </div>`;
   bindBack();
