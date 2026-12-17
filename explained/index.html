@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Café Station explained</title>
+<meta name="claude:search" content="A prototype viewer that explains how Café Station 1 works by following the water from the tap to the cup. Swipe between nine stops on one zoomable drawing, ending with how a filter and bypass setup works without Bluewater. Pinch to zoom and tap the orange dots for short explanations of RO water, TDS, the dosing pump and the manual bypass. White page in Bluewater and Café Station styling. Also a how it works walkthrough or explainer.">
+<link rel="stylesheet" href="fonts.css">
+<style>
+:root{
+  /* Layout: one phone-wide column. A progress row on top, then a full-bleed stage
+     with the copy laid over its top edge and the controls over its bottom edge. */
+  --bg:#FFFFFF; --ink:#27272A; --muted:#71717A; --line:#E4E4E7; --panel:#F4F4F5; --action:#2563EB;
+  --cs-accent:#FA7317; --cs-title:#421408; --cs-badge:#7D2E12;
+  --font:'Suisse Intl','Helvetica Neue',Arial,sans-serif;
+  color-scheme:light;
+}
+html,body{height:100%;margin:0}
+body{background:var(--panel);color:var(--ink);font-family:var(--font);-webkit-font-smoothing:antialiased;
+  overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+button{font-family:inherit}
+.app{height:100%;max-width:480px;margin:0 auto;background:var(--bg);display:flex;flex-direction:column;position:relative;overflow:hidden;
+  box-sizing:border-box;padding-top:env(safe-area-inset-top);padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
+@media (min-width:481px){.app{border-left:1px solid var(--line);border-right:1px solid var(--line)}}
+
+.round:focus-visible,.pill:focus-visible,.term:focus-visible,.spot:focus-visible,.steps button:focus-visible,.progress button:focus-visible,.bubble .x:focus-visible,.close:focus-visible{outline:2px solid var(--action);outline-offset:2px}
+
+.progress{flex:0 0 auto;display:flex;gap:4px;padding:10px 16px 6px}
+.progress button{all:unset;flex:1 1 0;min-width:0;height:16px;position:relative;cursor:pointer}
+.progress button::before{content:"";position:absolute;left:0;right:0;top:6px;height:3px;border-radius:2px;background:var(--line)}
+.progress button i{position:absolute;left:0;top:6px;height:3px;width:100%;border-radius:2px;background:var(--cs-accent);transform:scaleX(0);transform-origin:0 50%}
+
+/* Close button. Only there when the page is opened inside the Support app (?app=1), which then closes it. */
+.close{all:unset;position:absolute;z-index:6;right:6px;top:calc(env(safe-area-inset-top) - 2px);width:44px;height:40px;display:grid;place-items:center;color:var(--ink);cursor:pointer;border-radius:50%}
+.close[hidden]{display:none}
+.app.in-app .progress{padding-right:54px}
+
+.stage{flex:1 1 auto;min-height:0;position:relative;overflow:hidden}
+.mode{position:absolute;inset:0;overflow:hidden}
+
+/* One drawing, moving view. Two stacked copies: small ones that move, a sharp one for the stop at rest. */
+#journey{touch-action:none;cursor:grab}
+#journey.dragging{cursor:grabbing}
+.canvas{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
+.layer{position:absolute;left:0;top:0;width:100%;height:100%;display:block;visibility:hidden;opacity:0;will-change:transform,opacity;pointer-events:none;-webkit-user-drag:none}
+.spots{position:absolute;inset:0;pointer-events:none;transition:opacity .18s}
+
+/* Explanation points */
+.spot{all:unset;box-sizing:border-box;position:absolute;left:0;top:0;pointer-events:auto;cursor:pointer;border-radius:4px}
+.spot.box{border-bottom:2px dotted var(--cs-accent)}
+.spot.pt{width:40px;height:40px}
+.spot::before,.spot::after{content:"";position:absolute;width:10px;height:10px;border-radius:50%;right:-10px;top:-6px}
+.spot.pt::before,.spot.pt::after{right:15px;top:15px}
+.spot.side::before,.spot.side::after{right:-18px;top:calc(50% - 5px)}   /* dot beside the label, where there is no room above it */
+.spot .lab{position:absolute;left:50%;top:32px;transform:translateX(-50%);white-space:nowrap;font:500 12px/1.25 var(--font);color:#3F3F46;border-bottom:2px dotted var(--cs-accent)}   /* a label written under a point, sized with the drawing */
+.spot::after{background:var(--cs-accent);box-shadow:0 0 0 2px #fff}
+.spot::before{background:var(--cs-accent);opacity:.45;animation:pulse 1.9s ease-out infinite}
+@keyframes pulse{from{transform:scale(1);opacity:.5}to{transform:scale(3.2);opacity:0}}
+
+.copy{position:absolute;left:0;right:0;top:0;pointer-events:none;transition:opacity .2s}
+.copy.away{opacity:0}
+.copy.away *{pointer-events:none !important}
+.copy-block{position:absolute;left:0;right:0;top:0;box-sizing:border-box;padding:12px 20px 28px;visibility:hidden;
+  background:linear-gradient(#fff calc(100% - 22px),rgba(255,255,255,0));will-change:transform,opacity}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.eyebrow{font:500 15px/1.2 var(--font);color:var(--cs-accent);margin:0 0 6px}
+.copy-block h2{font:600 28px/1.08 var(--font);letter-spacing:-.01em;color:var(--cs-title);margin:0 0 8px;text-wrap:balance}
+.copy-block .body{font:500 16px/1.32 var(--font);color:var(--muted);margin:0}
+.copy-block.plain .eyebrow{color:var(--muted)}
+.copy-block.plain h2{color:#18181B}
+.term{all:unset;pointer-events:auto;cursor:pointer;color:#3F3F46;border-bottom:2px dotted var(--cs-accent)}
+.steps{list-style:none;margin:2px 0 12px;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:4px 12px}
+.steps button{all:unset;box-sizing:border-box;pointer-events:auto;display:flex;gap:8px;align-items:center;min-height:36px;width:100%;font:500 15px/1.2 var(--font);color:#3F3F46;cursor:pointer}
+.steps .n{flex:0 0 24px;height:24px;border-radius:50%;background:var(--cs-badge);color:#fff;font:500 13px/24px var(--font);text-align:center}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font:500 13px/1.2 var(--font);color:var(--muted)}
+.legend i{display:inline-block;width:22px;height:6px;border-radius:3px;margin-right:6px;vertical-align:middle}
+
+/* Bubble */
+.bubble{position:absolute;z-index:5;left:12px;top:0;width:min(340px,calc(100% - 24px));box-sizing:border-box;background:#fff;border:1px solid var(--line);border-radius:14px;
+  box-shadow:0 10px 32px rgba(24,24,27,.16);padding:14px 44px 14px 16px;opacity:0;transform:translateY(8px) scale(.97);transform-origin:50% 0;
+  transition:opacity .16s,transform .16s;pointer-events:none}
+.bubble.on{opacity:1;transform:none;pointer-events:auto;transition:opacity .22s .16s,transform .3s .16s cubic-bezier(.2,.9,.3,1.2)}
+.bubble h3{font:600 16px/1.2 var(--font);color:var(--cs-title);margin:0 0 4px}
+.bubble p{font:400 15px/1.4 var(--font);color:#52525B;margin:0}
+.bubble .x{all:unset;position:absolute;right:4px;top:4px;width:40px;height:40px;display:grid;place-items:center;color:var(--muted);cursor:pointer;border-radius:50%}
+.bubble .caret{position:absolute;top:-7px;left:30px;width:12px;height:12px;background:#fff;border-left:1px solid var(--line);border-top:1px solid var(--line);transform:rotate(45deg)}
+
+/* Controls */
+.nav{position:absolute;z-index:4;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:14px 14px calc(8px + env(safe-area-inset-bottom));pointer-events:none;background:linear-gradient(rgba(255,255,255,0),#fff 60%)}
+.nav > *{pointer-events:auto}
+.round{all:unset;pointer-events:auto;box-sizing:border-box;flex:0 0 44px;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:#fff;display:grid;place-items:center;cursor:pointer;color:var(--ink)}
+.round:disabled{opacity:.35;cursor:default}
+.mid{flex:1 1 auto;min-width:0;text-align:center;font:500 13px/1.2 var(--font);color:var(--muted);font-variant-numeric:tabular-nums}
+.pill{all:unset;font:500 13px/1 var(--font);color:var(--action);border:1px solid var(--line);background:#fff;border-radius:999px;padding:10px 16px;cursor:pointer}
+.hint{display:inline-block;font:500 13px/1.25 var(--font);color:var(--ink);background:var(--panel);border-radius:999px;padding:9px 14px}
+
+@media (prefers-reduced-motion:reduce){.spot::before{animation:none;opacity:0}.bubble,.bubble.on,.copy,.spots{transition:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="progress" id="progress" aria-label="Progress"></div>
+  <button class="close" id="close" aria-label="Close" hidden>
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+  </button>
+
+  <div class="stage" id="stage">
+    <section class="mode" id="journey">
+      <div class="canvas" id="jProxy">
+        <img class="layer" data-k="cover" src="draw/cover.svg" alt="" draggable="false">
+        <img class="layer" data-k="step1" src="draw/step1.svg" alt="" draggable="false">
+        <img class="layer" data-k="step2" src="draw/step2.svg" alt="" draggable="false">
+        <img class="layer" data-k="step3" src="draw/step3.svg" alt="" draggable="false">
+        <img class="layer" data-k="step4" src="draw/step4.svg" alt="" draggable="false">
+        <img class="layer" data-k="step5" src="draw/step5.svg" alt="" draggable="false">
+        <img class="layer" data-k="step6" src="draw/step6.svg" alt="" draggable="false">
+        <img class="layer" data-k="all" src="draw/all.svg" alt="" draggable="false">
+        <img class="layer" data-k="without" src="draw/without.svg" alt="" draggable="false">
+      </div>
+      <div class="canvas" id="jCanvas">
+        <img class="layer" data-k="cover" src="draw/cover.svg" alt="" draggable="false">
+        <img class="layer" data-k="step1" src="draw/step1.svg" alt="" draggable="false">
+        <img class="layer" data-k="step2" src="draw/step2.svg" alt="" draggable="false">
+        <img class="layer" data-k="step3" src="draw/step3.svg" alt="" draggable="false">
+        <img class="layer" data-k="step4" src="draw/step4.svg" alt="" draggable="false">
+        <img class="layer" data-k="step5" src="draw/step5.svg" alt="" draggable="false">
+        <img class="layer" data-k="step6" src="draw/step6.svg" alt="" draggable="false">
+        <img class="layer" data-k="all" src="draw/all.svg" alt="" draggable="false">
+        <img class="layer" data-k="without" src="draw/without.svg" alt="" draggable="false">
+      </div>
+      <div class="spots" id="jSpots"></div>
+      <div class="copy" id="jCopy"></div>
+      <div class="sr" id="jLive" aria-live="polite"></div>
+    </section>
+
+    <div class="bubble" id="bubble" role="dialog" aria-labelledby="bTitle" aria-hidden="true">
+      <span class="caret" id="bCaret"></span>
+      <h3 id="bTitle"></h3>
+      <p id="bText"></p>
+      <button class="x" id="bClose" aria-label="Close explanation">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+
+    <div class="nav">
+      <button class="round" id="prev" aria-label="Previous">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 5.5L8 12l6.5 6.5"/></svg>
+      </button>
+      <div class="mid" id="mid"></div>
+      <button class="round" id="next" aria-label="Next">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 5.5L16 12l-6.5 6.5"/></svg>
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+'use strict';
+const $=(s,r)=>(r||document).querySelector(s), $$=(s,r)=>Array.prototype.slice.call((r||document).querySelectorAll(s));
+const clamp=(v,a,b)=>v<a?a:(v>b?b:v), lerp=(a,b,t)=>a+(b-a)*t;
+const easeOut=t=>1-Math.pow(1-t,3), easeInOut=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const buzz=()=>{try{navigator.vibrate&&navigator.vibrate(8)}catch(e){}};
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+
+/* ---------- content ---------- */
+// Short explanations. One text per term, reused wherever the term shows up.
+const TERMS={
+  tds:{title:'TDS',text:'Total dissolved solids. It tells you how much mineral is dissolved in the water, measured in ppm. Too little or too much changes how the coffee tastes.'},
+  ro:{title:'RO water',text:'RO is short for reverse osmosis. The purifier presses tap water through a very fine membrane, and almost everything dissolved in it stays behind. What moves on is nearly pure water.'},
+  dosing:{title:'Dosing pump',text:'It sits on the Coffee Rock bottle. Each time the tank refills, it adds a measured amount of Coffee Rock. You set the amount in the Bluewater Serve app.'},
+  bypass:{title:'Manual bypass',text:'To keep up pressure and flow rate, unpurified water is let back into the RO feed.'},
+  fluct:{title:'Fluctuating TDS',text:'Static mineral filters release minerals at an uneven rate causing uncontrollable TDS.'}
+};
+// The drawing is cropped to this box of the original page (PDF points). All positions below use page points.
+const VB={x:180,y:320,w:1580,h:750};
+const RO_LABEL=[858,706,942,730], DOSING_LABEL=[602,816,724,840];
+// A label the viewer writes under a point: same size as the labels in the drawing, this far below the point (page points).
+const LABEL={size:18,drop:19};
+// rect = the part of the drawing each stop frames. [name|text] in a body marks a term that opens an explanation.
+const STOPS=[
+  {layer:'cover',rect:[200,345,1740,1045],eyebrow:'',title:'Café Station 1™.<br>How it works.',body:'Follow the water step by step, from the tap to the cup.'},
+  {layer:'step1',rect:[195,740,560,1045],eyebrow:'With Bluewater · Step 1 of 6',title:'Tap water in.',body:'Water from your main line enters the system, carrying whatever your local supply contains.'},
+  {layer:'step2',rect:[195,690,690,1045],eyebrow:'With Bluewater · Step 2 of 6',title:'Purify.',body:'The Bluewater purifier removes contaminants such as microplastics and PFAS. Waste water drains away and only [ro|RO water] moves on.',spots:[{term:'ro',pt:[612,765],label:'RO water'}]},
+  {layer:'step3',rect:[590,345,1070,1045],eyebrow:'With Bluewater · Step 3 of 6',title:'Add minerals.',body:'The [dosing|dosing pump] adds Coffee Rock to the pressure-less tank to make Coffee Water. Set the dose in the Bluewater Serve app, from 1.5 to 4.5 mL/L. The Control Box keeps it steady.',spots:[{term:'ro',box:RO_LABEL},{term:'dosing',box:DOSING_LABEL}]},
+  {layer:'step4',rect:[1010,540,1745,1000],eyebrow:'With Bluewater · Step 4 of 6',title:'Pumps.',body:'Coffee Water flows from the pressure-less tank to the pumps. A pump keeps the water pressure up for your faucet and brewer. Your espresso machine uses its own pump. Both get the same dose.'},
+  {layer:'step5',rect:[1005,350,1640,600],eyebrow:'With Bluewater · Step 5 of 6',title:'Same dose, every machine.',body:'Your espresso machine, brewer and single-flow faucet all get Coffee Water at exactly the same dose.'},
+  {layer:'step6',rect:[1000,440,1715,600],eyebrow:'With Bluewater · Step 6 of 6',title:'Serve.',body:'Every cup gets the same mineral balance, so each bean expresses its full character. Fill bottles at the faucet and sell drinking water and Coffee Water too.'},
+  {layer:'all',rect:[200,345,1740,1045],eyebrow:'With Bluewater',title:'Six steps from tap to cup.',list:true,spots:[{term:'ro',box:RO_LABEL},{term:'dosing',box:DOSING_LABEL}]},
+  // The last stop is the usual setup without Bluewater. zoom = the part of the drawing an explanation point frames.
+  {layer:'without',rect:[195,585,1085,1045],plain:true,eyebrow:'Without Bluewater',title:'Filter, then bypass.',body:'Many cafés filter their water, then open a [bypass|manual bypass] to let unpurified tap water back in. It boosts [tds|TDS] and keeps up water pressure.',spots:[{term:'bypass',box:[588,597,724,621],side:true,zoom:[538,596,724,668]},{term:'fluct',also:'tds',box:[888,670,1032,694]}]}
+];
+const STEP_NAMES=['Tap water in.','Purify.','Add minerals.','Pumps.','Same dose, every machine.','Serve.'];
+const N=STOPS.length, MAXS=3, PADX=16, NAVH=62;
+// How a swipe glides to a stop: the spring's rate (per second), the top speed, the speed above which a flick is eased down,
+// and the speed that counts as a flick at all. Speeds are in stops per second.
+const GLIDE={rate:11.5,top:3.6,knee:2.4,flick:0.9};
+
+const stage=$('#stage'), bubble=$('#bubble'), mid=$('#mid'), progressEl=$('#progress');
+let hintOn=!store.get('cse-hint'), suppressClick=false;
+
+/* ---------- small helpers ---------- */
+function tween(ms,fn){
+  let raf=0,done=false,res; const p=new Promise(r=>{res=r}); const t0=performance.now();
+  if(reduceMotion||ms<=0){fn(1);res(true);return{promise:p,cancel(){}}}
+  const step=now=>{if(done)return;const t=clamp((now-t0)/ms,0,1);fn(t);if(t<1)raf=requestAnimationFrame(step);else{done=true;res(true)}};
+  raf=requestAnimationFrame(step);
+  return{promise:p,cancel(){if(!done){done=true;cancelAnimationFrame(raf);res(false)}}};
+}
+function showBubble(term,ax,ay){
+  const t=TERMS[term],W=stage.clientWidth,w=Math.min(340,W-24),left=clamp(ax-w/2,12,W-w-12);
+  $('#bTitle').textContent=t.title; $('#bText').textContent=t.text;
+  bubble.style.left=left+'px'; bubble.style.top=Math.round(ay)+'px';
+  $('#bCaret').style.left=clamp(ax-left-6,18,w-30)+'px';
+  bubble.setAttribute('aria-hidden','false'); bubble.classList.add('on');
+}
+function hideBubble(){bubble.classList.remove('on');bubble.setAttribute('aria-hidden','true')}
+function buildProgress(n,go){
+  progressEl.innerHTML='';
+  for(let k=0;k<n;k++){const b=document.createElement('button');b.setAttribute('aria-label','Go to '+(k+1)+' of '+n);b.appendChild(document.createElement('i'));b.addEventListener('click',()=>go(k));progressEl.appendChild(b)}
+}
+// f is a position along the stops: 2 fills three segments, 2.5 fills half of the fourth as well.
+function setProgress(f){
+  const bs=progressEl.children;
+  for(let k=0;k<bs.length;k++){const el=bs[k].firstChild,w=clamp(f-k+1,0,1);if(el._w!==w){el._w=w;el.style.transform='scaleX('+w+')'}}
+}
+function setNav(i,n,free,reset){
+  $('#prev').disabled=i<=0; $('#next').disabled=i>=n-1;
+  mid.innerHTML='';
+  if(free){const b=document.createElement('button');b.className='pill';b.textContent='Reset view';b.addEventListener('click',reset);mid.appendChild(b)}
+  else if(hintOn){const s=document.createElement('span');s.className='hint';s.textContent='Swipe, pinch to zoom, tap a dot';mid.appendChild(s)}
+  else mid.textContent=(i+1)+' / '+n;
+}
+function dismissHint(){if(hintOn){hintOn=false;store.set('cse-hint','1')}}
+
+/* =====================================================================
+   Follow the water: one drawing, a view that moves from stop to stop
+   ===================================================================== */
+// The drawing is there twice. #jProxy holds small copies of every stop that are always ready and cheap to move,
+// so a swipe never waits for the phone to redraw anything. #jCanvas holds one full-resolution copy of the stop
+// you are on; it fades in once the view has come to rest and fades out again as soon as you swipe on.
+const J={el:$('#journey'),proxy:$('#jProxy'),canvas:$('#jCanvas'),spotsEl:$('#jSpots'),copy:$('#jCopy'),live:$('#jLive'),
+  px:{},sh:{},blocks:[],i:0,p:0,v:0,target:0,tick:0,W:0,H:0,L0:0,L:0,view:{s:0.25,tx:0,ty:0},views:[],copyH:[],
+  free:false,open:null,anim:null,raf:0,spots:[],spotsOn:null,sharpKey:null,sharpFull:false,sharpNear:1,sharpAt:0,sharpTw:null,sharpFor:-1};
+$$('#jProxy .layer').forEach(el=>{J.px[el.dataset.k]=el});
+$$('#jCanvas .layer').forEach(el=>{J.sh[el.dataset.k]=el});
+
+function copyHTML(i){
+  const s=STOPS[i]; let h='';
+  if(s.eyebrow)h+='<p class="eyebrow">'+s.eyebrow+'</p>';
+  h+='<h2>'+s.title+'</h2>';
+  if(s.body)h+='<p class="body">'+s.body.replace(/\[(\w+)\|([^\]]+)\]/g,(m,k,t)=>'<button class="term" data-term="'+k+'">'+t+'</button>')+'</p>';
+  if(s.list){
+    h+='<ol class="steps">'+STEP_NAMES.map((n,k)=>'<li><button data-go="'+(k+1)+'"><span class="n">'+(k+1)+'</span><span>'+n+'</span></button></li>').join('')+'</ol>';
+    h+='<div class="legend"><span><i style="background:#A1A1AA"></i>Tap water</span><span><i style="background:#93C5FD"></i>RO water</span><span><i style="background:#2563EB"></i>Coffee Water</span></div>';
+  }
+  return h;
+}
+// One text block per stop, built once. A swipe only changes their opacity and position.
+STOPS.forEach((s,i)=>{
+  const el=document.createElement('div');
+  el.className='copy-block'+(s.plain?' plain':''); el.innerHTML=copyHTML(i); el.setAttribute('aria-hidden','true');
+  J.copy.appendChild(el); J.blocks.push(el);
+});
+
+function stopView(i){
+  const r=STOPS[i].rect, top=J.copyH[i]+6, aw=J.W-2*PADX, ah=Math.max(120,J.H-top-NAVH);
+  const s=Math.min(aw/(r[2]-r[0]),ah/(r[3]-r[1]),1.3);
+  return{s:s,tx:PADX+aw/2-s*((r[0]+r[2])/2-VB.x),ty:top+ah*0.44-s*((r[1]+r[3])/2-VB.y)+s*(r[3]-r[1])*0.06};
+}
+function jMeasure(){
+  J.W=J.el.clientWidth; J.H=J.el.clientHeight;
+  J.copyH=J.blocks.map(el=>el.offsetHeight-22);
+  J.views=STOPS.map((s,i)=>stopView(i));
+  // The small copies are laid out about 2000 device pixels wide: light enough to keep all of them ready at once.
+  const top=Math.max.apply(null,J.views.map(v=>v.s)), L0=clamp(2000/(VB.w*(window.devicePixelRatio||1)),0.2,Math.max(0.2,top));
+  if(Math.abs(L0-J.L0)>0.0005){J.L0=L0;J.proxy.style.width=(VB.w*L0)+'px';J.proxy.style.height=(VB.h*L0)+'px'}
+}
+function setView(v){
+  J.view=v;
+  J.proxy.style.transform='translate3d('+v.tx+'px,'+v.ty+'px,0) scale('+(v.s/J.L0)+')';
+  if(J.sharpKey)J.canvas.style.transform='translate3d('+v.tx+'px,'+v.ty+'px,0) scale('+(v.s/J.L)+')';
+  placeSpots();
+}
+function lerpView(a,b,t){
+  const cx=J.W/2,cy=J.H/2,s=Math.exp(lerp(Math.log(a.s),Math.log(b.s),t));
+  const px=lerp((cx-a.tx)/a.s,(cx-b.tx)/b.s,t),py=lerp((cy-a.ty)/a.s,(cy-b.ty)/b.s,t);
+  return{s:s,tx:cx-px*s,ty:cy-py*s};
+}
+
+/* the two copies of the drawing */
+function proxyOpacity(k){
+  const el=J.px[k],o=(k===J.sharpKey&&J.sharpFull)?0.001:(el._b||0.001);
+  if(!el._w){el._w=1;el.style.visibility='visible'}
+  if(el._o!==o){el._o=o;el.style.opacity=o}
+}
+function sharpApply(){
+  const k=J.sharpKey; if(!k)return;
+  const el=J.sh[k],age=performance.now()-J.sharpAt,o=Math.max(0.001,clamp((age-40)/180,0,1)*J.sharpNear);
+  if(el._o!==o){el._o=o;el.style.opacity=o}
+  // once the sharp copy is fully in, the small one under it is switched off so it cannot blur the edges
+  const full=o>=1&&age>=420; if(full!==J.sharpFull){J.sharpFull=full;proxyOpacity(k)}
+}
+function sharpOff(){
+  const k=J.sharpKey; if(!k)return;
+  if(J.sharpTw){J.sharpTw.cancel();J.sharpTw=null}
+  const el=J.sh[k]; el.style.visibility='hidden'; el._v=0; el._o=-1;
+  J.sharpKey=null; J.sharpFull=false; proxyOpacity(k);
+}
+// Lay the full-resolution copy out at scale L so the browser draws it sharp there; the transform only scales it down.
+function sharpen(L){
+  const key=STOPS[J.i].layer; L=clamp(L,0.05,MAXS);
+  if(L<=J.L0*1.12){sharpOff();return}                      // the small copy is already sharp at this size
+  if(J.sharpKey&&J.sharpKey!==key)sharpOff();
+  if(Math.abs(L-J.L)>0.0005){J.L=L;J.canvas.style.width=(VB.w*L)+'px';J.canvas.style.height=(VB.h*L)+'px'}
+  const el=J.sh[key];
+  J.sharpKey=key; J.sharpNear=1;
+  if(!el._v){
+    el._v=1; el._o=0.001; el.style.opacity=0.001; el.style.visibility='visible';
+    J.sharpAt=performance.now()-(reduceMotion?1000:0);
+    if(J.sharpTw)J.sharpTw.cancel();
+    J.sharpTw=tween(460,sharpApply);
+  }
+  setView(J.view);
+}
+// Draw a mix of stops a and b: t = 0 is all a, t = 1 is all b.
+function paint(a,b,t,view){
+  setView(view);
+  const ka=STOPS[a].layer,kb=STOPS[b].layer,dir=b>a?1:-1;
+  for(const k in J.px){
+    const el=J.px[k];
+    el._b=Math.max(k===ka?clamp((1-t)/0.6,0,1):0,k===kb?clamp(t/0.6,0,1):0,0.001);
+    if(el._w||el._b>0.001)proxyOpacity(k);
+  }
+  if(J.sharpKey){
+    J.sharpNear=clamp(1-(J.sharpKey===ka?t:(J.sharpKey===kb?1-t:1))/0.25,0,1);
+    if(J.sharpNear<=0)sharpOff();else sharpApply();
+  }
+  for(let k=0;k<N;k++){
+    const el=J.blocks[k]; let o=0,x=0;
+    if(k===a){o=1-clamp(t/0.45,0,1);x=-dir*t*28}
+    else if(k===b){o=1-clamp((1-t)/0.45,0,1);x=dir*(1-t)*28}
+    if(o<=0){if(el._v!==0){el._v=0;el.style.visibility='hidden'}continue}
+    if(el._v!==1){el._v=1;el.style.visibility='visible'}
+    if(el._o!==o){el._o=o;el.style.opacity=o}
+    if(el._x!==x){el._x=x;el.style.transform='translate3d('+x+'px,0,0)'}
+  }
+}
+// Get every small copy drawn once, shortly after the page opens, one at a time.
+let warmed=false;
+function warmAll(){
+  if(warmed)return; warmed=true;
+  const keys=STOPS.map(s=>s.layer); let n=0;
+  const next=()=>{
+    while(n<keys.length&&J.px[keys[n]]._w)n++;
+    if(n>=keys.length)return;
+    if(J.raf||J.anim||JP.size){setTimeout(next,160);return}
+    proxyOpacity(keys[n]); setTimeout(next,50);
+  };
+  setTimeout(next,120);
+}
+
+/* explanation points */
+function showSpots(on){
+  if(J.spotsOn===on)return;
+  J.spotsOn=on; J.spotsEl.style.opacity=on?1:0; J.spotsEl.style.visibility=on?'visible':'hidden';
+}
+function buildSpots(){
+  J.spotsEl.innerHTML=''; J.spots=[];
+  (STOPS[J.i].spots||[]).forEach((d,n)=>{
+    const el=document.createElement('button');
+    el.className='spot '+(d.box?'box':'pt')+(d.side?' side':''); el.dataset.n=n;
+    el.setAttribute('aria-label','Explain '+TERMS[d.term].title);
+    const sp={el:el,d:d};
+    if(d.label){sp.lab=document.createElement('span');sp.lab.className='lab';sp.lab.textContent=d.label;el.appendChild(sp.lab)}
+    J.spotsEl.appendChild(el); J.spots.push(sp);
+  });
+  placeSpots();
+}
+function placeSpots(){
+  const v=J.view;
+  for(let n=0;n<J.spots.length;n++){
+    const sp=J.spots[n],d=sp.d;
+    if(d.box){
+      let l=v.tx+(d.box[0]-VB.x)*v.s,t=v.ty+(d.box[1]-VB.y)*v.s,w=(d.box[2]-d.box[0])*v.s,h=(d.box[3]-d.box[1])*v.s;
+      const mw=Math.max(w,24),mh=Math.max(h,22); l-=(mw-w)/2; t-=(mh-h)/2;
+      sp.el.style.transform='translate3d('+l+'px,'+t+'px,0)'; sp.el.style.width=mw+'px'; sp.el.style.height=mh+'px';
+    }else{
+      sp.el.style.transform='translate3d('+(v.tx+(d.pt[0]-VB.x)*v.s-20)+'px,'+(v.ty+(d.pt[1]-VB.y)*v.s-20)+'px,0)';
+      if(sp.lab){sp.lab.style.fontSize=LABEL.size*v.s+'px';sp.lab.style.top=20+LABEL.drop*v.s+'px'}   // the label keeps its place and size in the drawing
+    }
+  }
+}
+function jNav(){setNav(J.i,N,J.free,resetView)}
+
+/* position */
+// p is the position along the stops: 2 is stop three, 2.5 is halfway to stop four. Everything on screen follows from p.
+function render(p){
+  J.p=p;
+  const pc=clamp(p,0,N-1),lo=Math.min(Math.floor(pc),N-2),t=pc-lo,over=p-pc,k=Math.round(pc);
+  let v=lerpView(J.views[lo],J.views[lo+1],t);
+  if(over)v={s:v.s,tx:v.tx-(over>0?1:-1)*Math.min(Math.abs(over),1.4)*0.16*J.W,ty:v.ty};   // past the ends it only gives a little
+  if(k!==J.i){J.i=k;dismissHint();jNav();buildSpots()}
+  if(k!==J.tick&&Math.abs(pc-k)<0.06){J.tick=k;buzz()}
+  paint(lo,lo+1,t,v); setProgress(pc); showSpots(Math.abs(p-k)<0.02);
+}
+function rest(k,view){
+  if(k==null)k=J.i;
+  if(J.raf){cancelAnimationFrame(J.raf);J.raf=0}
+  if(k!==J.i)dismissHint();
+  J.i=k; J.p=k; J.v=0; J.target=k; J.sharpFor=k;
+  const lo=Math.min(k,N-2);
+  paint(lo,lo+1,k-lo,view||J.views[k]);
+  setProgress(k); buildSpots(); showSpots(true); jNav();
+  J.blocks.forEach((el,n)=>el.setAttribute('aria-hidden',String(n!==k)));
+  J.live.textContent=(STOPS[k].eyebrow?STOPS[k].eyebrow+'. ':'')+STOPS[k].title.replace(/<[^>]+>/g,' ');
+  if(J.tick!==k){J.tick=k;buzz()}
+  sharpen(J.views[k].s);
+}
+// A spring pulls the position to a stop. A new flick only moves the target: the glide keeps its speed,
+// so several fast swipes run together as one movement instead of stopping and starting.
+function flyTo(T){
+  J.target=clamp(T,0,N-1); J.sharpFor=-1;
+  if(J.raf)return;
+  if(reduceMotion){rest(J.target);return}
+  const w=GLIDE.rate; let last=performance.now();
+  const step=now=>{
+    // a late frame slows the glide a little instead of making it jump ahead
+    const dt=clamp((now-last)/1000,0,0.05),n=Math.max(1,Math.ceil(dt/0.004)),h=dt/n; last=now;
+    for(let m=0;m<n;m++){J.v=clamp(J.v+(-w*w*(J.p-J.target)-2*w*J.v)*h,-GLIDE.top,GLIDE.top);J.p+=J.v*h}
+    const d=Math.abs(J.p-J.target);
+    if(d<0.0015&&Math.abs(J.v)<0.02){J.raf=0;rest(J.target);return}
+    render(J.p);
+    if(d<0.03&&Math.abs(J.v)<0.6&&J.sharpFor!==J.target&&J.i===J.target&&!JP.size){J.sharpFor=J.target;sharpen(J.views[J.target].s)}
+    J.raf=requestAnimationFrame(step);
+  };
+  J.raf=requestAnimationFrame(step);
+}
+// A tap just before a glide has finished counts as a tap at the stop.
+function landed(){
+  if(J.anim&&J.anim.kind==='jump')return false;
+  if(!J.raf)return true;
+  if(Math.abs(J.p-J.target)>0.04)return false;
+  rest(J.target,J.view); return true;
+}
+
+/* free view: zoom, pan, explanation points */
+function fly(target,ms,ease){
+  if(J.anim){J.anim.cancel();J.anim=null}
+  const from={s:J.view.s,tx:J.view.tx,ty:J.view.ty};
+  const tw=tween(ms,t=>setView(lerpView(from,target,(ease||easeInOut)(t))));
+  const me={kind:'fly',cancel:tw.cancel}; J.anim=me;
+  return tw.promise.then(ok=>{if(J.anim===me)J.anim=null;return ok});
+}
+function stopFly(){
+  const a=J.anim; if(!a||a.kind!=='fly')return;
+  J.anim=null; a.cancel();
+  // a view animation was interrupted: the view stays where it is, so treat it as a free view
+  if(!J.open){const b=J.views[J.i];setFree(Math.abs(J.view.s/b.s-1)>0.02||Math.hypot(J.view.tx-b.tx,J.view.ty-b.ty)>4)}
+}
+function setFree(f){J.free=f;J.copy.classList.toggle('away',f||!!J.open);jNav()}
+function resetView(){
+  if(J.open){J.open=null;hideBubble()}
+  setFree(false);
+  fly(J.views[J.i],380).then(ok=>{if(ok)rest()});
+}
+// Go straight to any stop, from the progress bar or the step list.
+function jump(k){
+  if(k<0||k>=N)return;
+  if(J.open){J.open=null;hideBubble()}
+  if(J.raf){cancelAnimationFrame(J.raf);J.raf=0;J.i=clamp(Math.round(J.p),0,N-1)}
+  if(J.anim){const old=J.anim;J.anim=null;old.cancel();if(old.kind==='jump'&&old.e>0.5)J.i=old.to}
+  const a=J.i; J.p=a; J.v=0; J.target=a;
+  if(k===a){rest(a,J.view);resetView();return}
+  J.free=false; J.copy.classList.remove('away'); showSpots(false);
+  const from={s:J.view.s,tx:J.view.tx,ty:J.view.ty},me={kind:'jump',to:k,e:0};
+  const tw=tween(Math.abs(k-a)>1?760:560,t=>{const e=easeInOut(t);me.e=e;paint(a,k,e,lerpView(from,J.views[k],e));setProgress(lerp(a,k,e))});
+  me.cancel=tw.cancel; J.anim=me;
+  tw.promise.then(ok=>{if(ok&&J.anim===me){J.anim=null;rest(k)}});
+}
+function jStep(d){
+  if(J.free||J.open||J.anim){jump((J.anim&&J.anim.kind==='jump'?J.anim.to:J.i)+d);return}
+  flyTo((J.raf?J.target:J.i)+d);
+}
+function clampView(v){
+  const base=J.views[J.i]; let s=clamp(v.s,base.s,MAXS),tx=v.tx,ty=v.ty;
+  if(s!==v.s){const cx=J.W/2,cy=J.H/2;tx=cx-(cx-v.tx)*(s/v.s);ty=cy-(cy-v.ty)*(s/v.s)}
+  const cw=VB.w*s,ch=VB.h*s;
+  tx=cw<=J.W?(J.W-cw)/2:clamp(tx,J.W-cw-24,24);
+  ty=ch<=J.H?(J.H-ch)/2:clamp(ty,J.H-ch-24,24);
+  return{s:s,tx:tx,ty:ty};
+}
+function settleFree(){
+  if(J.open)return;
+  if(J.view.s<=J.views[J.i].s*1.05){resetView();return}
+  setFree(true);
+  fly(clampView(J.view),240,easeOut).then(ok=>{if(ok)sharpen(J.view.s)});
+}
+function zoomAt(f,x,y){
+  const v=J.view,s=clamp(v.s*f,J.views[J.i].s*0.7,MAXS*1.15);
+  setView({s:s,tx:x-(x-v.tx)*(s/v.s),ty:y-(y-v.ty)*(s/v.s)});
+}
+// Where the view goes for an explanation point: its own zoom box if it has one, else its label or dot.
+function spotAnchor(d){
+  const z=d.zoom||d.box;
+  return z?{x:(z[0]+z[2])/2,y:(z[1]+z[3])/2,hh:(z[3]-z[1])/2}:{x:d.pt[0],y:d.pt[1],hh:d.label?LABEL.drop+LABEL.size*1.25+4:12};
+}
+function openSpot(sp,term){
+  if(J.anim){J.anim.cancel();J.anim=null}
+  const base=J.views[J.i],c=spotAnchor(sp.d),s=clamp(Math.max(base.s*1.7,1.05),0.2,2.2),ay=Math.round(J.H*0.24);
+  sharpen(s);
+  J.open=sp; J.free=false; J.copy.classList.add('away'); jNav();
+  fly({s:s,tx:J.W/2-(c.x-VB.x)*s,ty:ay-(c.y-VB.y)*s},520);
+  showBubble(term||sp.d.term,J.W/2,ay+c.hh*s+18);
+}
+function closeSpot(back){
+  if(!J.open)return;
+  J.open=null; hideBubble();
+  if(back){J.copy.classList.remove('away');fly(J.views[J.i],420).then(ok=>{if(ok)rest()})}
+}
+
+/* gestures */
+const JP=new Map(); let jg=null,lastTap=0,lastTapPt=null,wheelTimer=0;
+function jRect(){return J.el.getBoundingClientRect()}
+J.el.addEventListener('pointerdown',e=>{
+  if(e.pointerType==='mouse'&&e.button!==0)return;
+  JP.set(e.pointerId,{x:e.clientX,y:e.clientY}); suppressClick=false;
+  if(JP.size===1){
+    // A glide keeps going under a resting finger. It is only taken over once the finger really moves.
+    stopFly();
+    jg={type:'pending',x0:e.clientX,y0:e.clientY,target:e.target};
+  }else if(JP.size===2){
+    stopFly();
+    if(J.anim){const to=J.anim.to;J.anim.cancel();J.anim=null;rest(to)}
+    else if(J.raf||J.p!==J.i)rest(clamp(Math.round(J.p),0,N-1));
+    if(J.open){J.open=null;hideBubble()}
+    const p=Array.from(JP.values()),r=jRect();
+    jg={type:'pinch',d0:Math.max(10,dist(p[0],p[1])),m0:{x:(p[0].x+p[1].x)/2-r.left,y:(p[0].y+p[1].y)/2-r.top},v0:{s:J.view.s,tx:J.view.tx,ty:J.view.ty}};
+    suppressClick=true; setFree(true);
+  }
+});
+window.addEventListener('pointermove',e=>{
+  if(!JP.has(e.pointerId)||!jg)return;
+  JP.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(jg.type==='pinch'){
+    if(JP.size<2)return;
+    const p=Array.from(JP.values()),r=jRect(),mx=(p[0].x+p[1].x)/2-r.left,my=(p[0].y+p[1].y)/2-r.top;
+    const lo=J.views[J.i].s*0.7; let s=jg.v0.s*dist(p[0],p[1])/jg.d0;
+    if(s<lo)s=lo*Math.pow(s/lo,0.4); if(s>MAXS)s=MAXS*Math.pow(s/MAXS,0.35);
+    setView({s:s,tx:mx-(jg.m0.x-jg.v0.tx)*(s/jg.v0.s),ty:my-(jg.m0.y-jg.v0.ty)*(s/jg.v0.s)});
+    return;
+  }
+  if(jg.type==='pending'){
+    const mx=e.clientX-jg.x0,my=e.clientY-jg.y0;
+    if(Math.hypot(mx,my)<(J.raf?4:8))return;
+    suppressClick=true;
+    if(J.anim&&J.anim.kind==='jump'){jg.type='ignore';return}
+    if(J.open){J.open=null;hideBubble();setFree(true)}
+    if(J.free)jg.type='pan';
+    else if(Math.abs(mx)>Math.abs(my)){
+      // take hold of the drawing exactly where it is, also in the middle of a glide
+      jg.type='scrub'; jg.flying=!!J.raf; jg.T0=J.target; jg.pc=J.p; jg.samples=[{t:e.timeStamp,a:J.p}];
+      if(J.raf){cancelAnimationFrame(J.raf);J.raf=0}
+    }else{jg.type='ignore';return}
+    J.el.classList.add('dragging');
+    jg.x0=e.clientX; jg.y0=e.clientY; jg.base={s:J.view.s,tx:J.view.tx,ty:J.view.ty};
+    return;
+  }
+  const dx=e.clientX-jg.x0,dy=e.clientY-jg.y0;
+  if(jg.type==='pan'){
+    const s=jg.base.s,cw=VB.w*s,ch=VB.h*s; let tx=jg.base.tx+dx,ty=jg.base.ty+dy;
+    const lox=cw<=J.W?(J.W-cw)/2:J.W-cw-24,hix=cw<=J.W?lox:24,loy=ch<=J.H?(J.H-ch)/2:J.H-ch-24,hiy=ch<=J.H?loy:24;
+    if(tx<lox)tx=lox+(tx-lox)*0.35; if(tx>hix)tx=hix+(tx-hix)*0.35;
+    if(ty<loy)ty=loy+(ty-loy)*0.35; if(ty>hiy)ty=hiy+(ty-hiy)*0.35;
+    setView({s:s,tx:tx,ty:ty});
+  }else if(jg.type==='scrub'){
+    render(jg.pc-dx/(J.W*0.9));
+    jg.samples.push({t:e.timeStamp,a:J.p}); if(jg.samples.length>10)jg.samples.shift();
+  }
+});
+function jRelease(e,cancelled){
+  if(!JP.has(e.pointerId))return;
+  JP.delete(e.pointerId);
+  if(!jg)return;
+  if(jg.type==='pinch'){
+    if(JP.size===1){const p=Array.from(JP.values())[0];jg={type:'pan',x0:p.x,y0:p.y,base:{s:J.view.s,tx:J.view.tx,ty:J.view.ty}}}
+    else if(JP.size===0){jg=null;J.el.classList.remove('dragging');settleFree()}
+    return;
+  }
+  if(JP.size>0)return;
+  const g=jg; jg=null; J.el.classList.remove('dragging');
+  if(g.type==='scrub'){
+    // speed in stops per second over the last ~50 ms of the drag; none if the finger paused before lifting
+    let v=0; const sm=g.samples,b=sm[sm.length-1];
+    if(sm.length>1&&e.timeStamp-b.t<90){let a=sm[0];for(let n=sm.length-2;n>=0;n--){if(b.t-sm[n].t>=50){a=sm[n];break}}if(b.t>a.t)v=(b.a-a.a)/((b.t-a.t)/1000)}
+    const p=J.p; let T=Math.round(p);
+    if(Math.abs(v)>GLIDE.flick){
+      const d=v>0?1:-1;
+      T=d>0?Math.floor(p+0.02)+1:Math.ceil(p-0.02)-1;           // a flick goes to the next stop in its direction
+      if(g.flying&&(g.T0-g.pc)*d>0&&(T-g.T0)*d<=0)T=g.T0+d;       // a second flick during a glide goes one stop further
+    }
+    // very fast flicks are eased down, so the view always takes long enough to follow with the eye
+    const a=Math.abs(v),room=GLIDE.top-0.2-GLIDE.knee;
+    J.v=(v<0?-1:1)*(a<=GLIDE.knee?a:GLIDE.knee+room*Math.tanh((a-GLIDE.knee)/room));
+    flyTo(T);
+  }else if(g.type==='pan'){settleFree()}
+  else if(g.type==='pending'&&!cancelled){
+    if(J.raf||(J.anim&&J.anim.kind==='jump'))return;             // a tap while the view glides does nothing
+    if(g.target.closest&&g.target.closest('button'))return;      // a button handles its own click
+    if(J.open){closeSpot(true);return}
+    const now=performance.now(),r=jRect(),x=e.clientX-r.left,y=e.clientY-r.top;
+    if(now-lastTap<320&&lastTapPt&&Math.hypot(x-lastTapPt.x,y-lastTapPt.y)<32){
+      lastTap=0;
+      if(J.free){resetView()}
+      else{
+        const v=J.view,s=Math.min(v.s*2.2,MAXS);
+        sharpen(s); setFree(true);
+        fly(clampView({s:s,tx:x-(x-v.tx)*(s/v.s),ty:y-(y-v.ty)*(s/v.s)}),300,easeOut);
+      }
+    }else{lastTap=now;lastTapPt={x:x,y:y}}
+  }
+}
+window.addEventListener('pointerup',e=>{jRelease(e,false);setTimeout(()=>{suppressClick=false},80)});
+window.addEventListener('pointercancel',e=>jRelease(e,true));
+J.el.addEventListener('wheel',e=>{
+  e.preventDefault();
+  if(J.raf||J.anim)return;
+  if(J.open){J.open=null;hideBubble()}
+  const r=jRect(); setFree(true);
+  zoomAt(Math.exp(-e.deltaY*(e.ctrlKey?0.012:0.0022)),e.clientX-r.left,e.clientY-r.top);
+  clearTimeout(wheelTimer); wheelTimer=setTimeout(settleFree,170);
+},{passive:false});
+J.el.addEventListener('click',e=>{
+  if(suppressClick){suppressClick=false;return}
+  const t=e.target.closest('[data-term]'),g=e.target.closest('[data-go]'),s=e.target.closest('.spot');
+  if(!(t||g||s)||!landed())return;
+  if(s){const sp=J.spots[+s.dataset.n];if(sp)openSpot(sp)}
+  else if(t){const k=t.dataset.term,sp=J.spots.filter(x=>x.d.term===k||x.d.also===k)[0];if(sp)openSpot(sp,k)}
+  else jump(+g.dataset.go);
+});
+
+/* ---------- wiring ---------- */
+// Lay the view out again and come to rest on the stop it is at, or was on its way to.
+function jReset(){
+  const k=J.anim&&J.anim.kind==='jump'?J.anim.to:clamp(Math.round(J.raf?J.target:J.p),0,N-1);
+  if(J.anim){J.anim.cancel();J.anim=null}
+  if(J.open){J.open=null;hideBubble()}
+  J.free=false; J.copy.classList.remove('away');
+  jMeasure(); rest(k);
+}
+$('#prev').addEventListener('click',()=>jStep(-1));
+$('#next').addEventListener('click',()=>jStep(1));
+$('#bClose').addEventListener('click',()=>closeSpot(true));
+document.addEventListener('keydown',e=>{
+  if(e.key==='ArrowRight'){e.preventDefault();jStep(1)}
+  else if(e.key==='ArrowLeft'){e.preventDefault();jStep(-1)}
+  else if(e.key==='Escape'){if(J.open)closeSpot(true);else if(J.free)resetView();else if(IN_APP)closeApp()}
+});
+// Inside the Support app the page is shown in a frame on top of the app. The app takes it away when asked to.
+const IN_APP=window.parent!==window&&new URLSearchParams(location.search).get('app')==='1';
+function closeApp(){try{window.parent.postMessage({type:'cse-close'},location.origin)}catch(e){}}
+if(IN_APP){$('.app').classList.add('in-app');$('#close').hidden=false;$('#close').addEventListener('click',closeApp)}
+['gesturestart','gesturechange','gestureend'].forEach(n=>document.addEventListener(n,e=>e.preventDefault()));
+stage.addEventListener('contextmenu',e=>e.preventDefault());
+
+let resizeRaf=0;
+function relayout(force){
+  const w=J.el.clientWidth,h=J.el.clientHeight;
+  if(!w||(!force&&w===J.W&&h===J.H))return;      // nothing changed: leave a swipe in progress alone
+  jReset();
+}
+if(window.ResizeObserver)new ResizeObserver(()=>{cancelAnimationFrame(resizeRaf);resizeRaf=requestAnimationFrame(()=>relayout(false))}).observe(stage);
+else window.addEventListener('resize',()=>relayout(false));
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>relayout(true));
+
+const hot=window.claude&&window.claude.hot;
+if(hot&&hot.snapshot)hot.snapshot(()=>({j:J.i}));
+function start(d){
+  d=d||{};
+  if(typeof d.j==='number')J.i=clamp(d.j|0,0,N-1);
+  J.p=J.target=J.tick=J.i;
+  buildProgress(N,jump); jReset(); warmAll();
+}
+if(hot&&hot.ready)hot.ready(start);else start(hot&&hot.data);
+})();
+</script>
+</body>
+</html>
