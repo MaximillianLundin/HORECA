@@ -171,7 +171,7 @@ const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},se
 const TERMS={
   tds:{title:'TDS',text:'Total dissolved solids. It tells you how much mineral is dissolved in the water, measured in ppm. Too little or too much changes how the coffee tastes.'},
   ro:{title:'RO water',text:'RO is short for reverse osmosis. The purifier presses tap water through a very fine membrane, and almost everything dissolved in it stays behind. What moves on is nearly pure water.'},
-  dosing:{title:'Dosing pump',text:'It sits on the Coffee Rock bottle. Each time the tank refills, it adds a measured amount of Coffee Rock. You set the amount in the Bluewater Serve app.'},
+  dosing:{title:'Dosing pump',text:'It sits on the Coffee Rock bottle. Each time the tank refills, it adds a measured amount of Coffee Rock. You set the amount in the Bluewater Serve App.'},
   bypass:{title:'Manual bypass',text:'To keep up pressure and flow rate, unpurified water is let back into the RO feed.'},
   fluct:{title:'Fluctuating TDS',text:'Static mineral filters release minerals at an uneven rate causing uncontrollable TDS.'}
 };
@@ -185,7 +185,7 @@ const STOPS=[
   {layer:'cover',rect:[200,345,1740,1045],eyebrow:'',title:'Café Station 1™.<br>How it works.',body:'Follow the water step by step, from the tap to the cup.'},
   {layer:'step1',rect:[195,740,560,1045],eyebrow:'With Bluewater · Step 1 of 6',title:'Tap water in.',body:'Water from your main line enters the system, carrying whatever your local supply contains.'},
   {layer:'step2',rect:[195,690,690,1045],eyebrow:'With Bluewater · Step 2 of 6',title:'Purify.',body:'The Bluewater purifier removes contaminants such as microplastics and PFAS. Waste water drains away and only [ro|RO water] moves on.',spots:[{term:'ro',pt:[612,765],label:'RO water'}]},
-  {layer:'step3',rect:[590,345,1070,1045],eyebrow:'With Bluewater · Step 3 of 6',title:'Add minerals.',body:'The [dosing|dosing pump] adds Coffee Rock to the pressure-less tank to make Coffee Water. Set the dose in the Bluewater Serve app, from 1.5 to 4.5 mL/L. The Control Box keeps it steady.',spots:[{term:'ro',box:RO_LABEL},{term:'dosing',box:DOSING_LABEL}]},
+  {layer:'step3',rect:[570,345,1070,1045],eyebrow:'With Bluewater · Step 3 of 6',title:'Add minerals.',body:'The [dosing|dosing pump] adds Coffee Rock to the pressure-less tank to make Coffee Water. Set the dose in the Bluewater Serve App, from 1.5 to 4.5 mL/L. The Control Box keeps it steady.',spots:[{term:'ro',box:RO_LABEL},{term:'dosing',box:DOSING_LABEL}]},
   {layer:'step4',rect:[1010,540,1745,1000],eyebrow:'With Bluewater · Step 4 of 6',title:'Pumps.',body:'Coffee Water flows from the pressure-less tank to the pumps. A pump keeps the water pressure up for your faucet and brewer. Your espresso machine uses its own pump. Both get the same dose.'},
   {layer:'step5',rect:[1005,350,1640,600],eyebrow:'With Bluewater · Step 5 of 6',title:'Same dose, every machine.',body:'Your espresso machine, brewer and single-flow faucet all get Coffee Water at exactly the same dose.'},
   {layer:'step6',rect:[1000,440,1715,600],eyebrow:'With Bluewater · Step 6 of 6',title:'Serve.',body:'Every cup gets the same mineral balance, so each bean expresses its full character. Fill bottles at the faucet and sell drinking water and Coffee Water too.'},
