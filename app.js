@@ -153,6 +153,11 @@ function pickerStrings() {
       // privacy
       privacy_short: 'För att förbättra guiden loggar vi vilka steg du klickar på och vilken typ av webbläsare du använder. Inga namn eller kontaktuppgifter samlas in.',
       privacy_link: 'Integritetsmeddelande', privacy_footer: 'Integritet',
+      // educational
+      tile_edu: 'Utbildning', tile_edu_sub: 'Lär dig hur systemet fungerar',
+      edu_h: 'Vilken produkt vill du lära dig mer om?', edu_sub: 'Välj produkt för att se hur den fungerar', edu_tap: 'Tryck för att öppna',
+      edu_cs_h: 'Lär dig om Café Station', edu_cs_sub: 'Välj vad du vill titta på',
+      edu_explained: 'Café Station explained', edu_explained_sub: 'Så fungerar systemet, från kran till kopp (på engelska)',
     },
     en: {
       // home
@@ -199,6 +204,11 @@ function pickerStrings() {
       // privacy
       privacy_short: 'To improve this guide we log which steps you tap and the type of browser you use. No names or contact details are collected.',
       privacy_link: 'Privacy notice', privacy_footer: 'Privacy',
+      // educational
+      tile_edu: 'Educational', tile_edu_sub: 'Learn how your system works',
+      edu_h: 'Which product do you want to learn about?', edu_sub: 'Choose a product to see how it works', edu_tap: 'Tap to open',
+      edu_cs_h: 'Learn about Café Station', edu_cs_sub: 'Choose what you want to look at',
+      edu_explained: 'Café Station explained', edu_explained_sub: 'How the system works, from tap to cup',
     },
   };
   return m[window.currentLang] || m.en;
@@ -240,6 +250,7 @@ const ICON = (() => {
     cup: w('<path d="M18 8h1a4 4 0 0 1 0 8h-1"/><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"/><path d="M6 1v3M10 1v3M14 1v3"/>', 22),
     kettle: w('<path d="M4 11h16"/><path d="M6 11V7a6 6 0 0 1 12 0v4"/><path d="M5 11l1.5 8a2 2 0 0 0 2 1.7h7a2 2 0 0 0 2-1.7L20 11"/>', 22),
     monitor: w('<rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>', 22),
+    book: w('<path d="M12 6.5C10.4 5.2 8 4.5 4 4.5V18c4 0 6.4.7 8 2 1.6-1.3 4-2 8-2V4.5c-4 0-6.4.7-8 2z"/><path d="M12 6.5V20"/>', 22),
     success: w('<circle cx="12" cy="12" r="10"/><path d="M8 12.5l2.5 2.5L16 9.5"/>', 40),
   };
 })();
@@ -520,6 +531,8 @@ function renderTarget(target) {
   if (target === 'product') return renderProductPicker();
   if (target === 'purifier') return renderPurifierPicker();
   if (target === 'ask' || target === 'start' || target === 'describe') return renderAsk();
+  if (target === 'edu') return renderEduPicker();
+  if (target === 'edu:cafe_station') return renderEduCafeStation();
   if (target === 'intake') return renderIntake();
   if (target === 'maintenance') return renderMaintenance();
   if (target === 'maintenance:tank') return renderTankCleaning();
@@ -594,13 +607,88 @@ function renderHome() {
       ${tileHtml('tileSupport', ICON.search, L.tile_support, L.tile_support_sub)}
       ${tileHtml('tileMaintenance', ICON.tool, L.tile_maintenance, L.tile_maintenance_sub)}
       ${tileHtml('tileInstall', ICON.play, L.tile_install, L.tile_install_sub)}
+      ${tileHtml('tileEdu', ICON.book, L.tile_edu, L.tile_edu_sub)}
     </div>
     <p class="fineprint center privacy-hint">${esc(L.privacy_short)} <a class="inline-link" href="#privacy" id="privacyLinkHome">${esc(L.privacy_link)}</a></p>`;
   document.getElementById('privacyLinkHome').onclick = (e) => { e.preventDefault(); navTo('privacy'); };
   document.getElementById('tileSupport').onclick = () => navTo('product');
   document.getElementById('tileMaintenance').onclick = () => navTo('maintenance');
   document.getElementById('tileInstall').onclick = () => navTo('install');
+  document.getElementById('tileEdu').onclick = () => navTo('edu');
 }
+
+// ==========================================
+// EDUCATIONAL — how the products work
+// ==========================================
+// Step 1: which product
+function renderEduPicker() {
+  animateCard();
+  const L = pickerStrings();
+  cardEl().innerHTML = `
+    ${backBtnHtml()}
+    <h2>${esc(L.edu_h)}</h2>
+    <p>${esc(L.edu_sub)}</p>
+    <div class="tiles">
+      ${tileHtml('eduCafe', ICON.cup, 'Café Station', L.edu_tap)}
+      ${soonTileHtml('Bluewater Spirit', ICON.drop)}
+      ${soonTileHtml('Brew Station', ICON.kettle)}
+    </div>`;
+  bindBack();
+  document.getElementById('eduCafe').onclick = () => navTo('edu:cafe_station');
+}
+
+// Step 2: what there is to look at for Café Station
+function renderEduCafeStation() {
+  animateCard();
+  const L = pickerStrings();
+  cardEl().innerHTML = `
+    ${backBtnHtml()}
+    <h2>${esc(L.edu_cs_h)}</h2>
+    <p>${esc(L.edu_cs_sub)}</p>
+    <div class="tiles">
+      ${tileHtml('eduExplained', ICON.drop, L.edu_explained, L.edu_explained_sub)}
+    </div>`;
+  bindBack();
+  document.getElementById('eduExplained').onclick = openExplained;
+}
+
+// "Café Station explained" is a page of its own in explained/ (a drawing you swipe and zoom through).
+// It opens in a frame on top of the app, so closing it brings you back to where you were.
+// The page asks to be closed with a message; the phone's back button closes it too.
+let explainedOpener = null;
+function openExplained() {
+  if (document.getElementById('explainedOverlay')) return;
+  const L = pickerStrings();
+  explainedOpener = document.activeElement;
+  const ov = document.createElement('div');
+  ov.id = 'explainedOverlay';
+  ov.className = 'viewer-overlay';
+  ov.setAttribute('role', 'dialog');
+  ov.setAttribute('aria-modal', 'true');
+  ov.setAttribute('aria-label', L.edu_explained);
+  ov.innerHTML = `<iframe src="explained/index.html?app=1" title="${esc(L.edu_explained)}"></iframe>`;
+  document.body.appendChild(ov);
+  document.body.classList.add('viewer-open');
+  const frame = ov.querySelector('iframe');
+  frame.addEventListener('load', () => { try { frame.contentWindow.focus(); } catch (e) {} });
+  try { window.history.pushState({ explained: true }, ''); } catch (e) {}
+  resetInactivityTimer();
+}
+function closeExplained(fromBackButton) {
+  const ov = document.getElementById('explainedOverlay');
+  if (!ov) return;
+  ov.remove();
+  document.body.classList.remove('viewer-open');
+  // Opening added a step to the browser's own history; take it away again unless the back button just did
+  if (!fromBackButton) { try { if (window.history.state && window.history.state.explained) window.history.back(); } catch (e) {} }
+  if (explainedOpener && document.contains(explainedOpener)) { try { explainedOpener.focus(); } catch (e) {} }
+  explainedOpener = null;
+  resetInactivityTimer();
+}
+window.addEventListener('message', (e) => {
+  if (e.origin === location.origin && e.data && e.data.type === 'cse-close') closeExplained(false);
+});
+window.addEventListener('popstate', () => closeExplained(true));
 
 // Privacy notice screen (text in privacy.js; sv/en, other languages fall back to en)
 function renderPrivacy() {

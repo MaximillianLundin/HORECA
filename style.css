@@ -775,6 +775,17 @@ footer a { color: var(--g500); }
 .privacy p { font-size: 14px; margin-bottom: 10px; color: var(--g600); }
 .privacy .eyebrow { margin-bottom: 4px !important; }
 
+/* ---------- Café Station explained (its own page, shown in a frame on top of the app) ---------- */
+.viewer-overlay {
+  position: fixed; inset: 0; z-index: 1000; box-sizing: border-box; background: #fff;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  overscroll-behavior: contain;
+  animation: viewerIn .22s ease-out;
+}
+.viewer-overlay iframe { display: block; width: 100%; height: 100%; border: 0; background: #fff; }
+body.viewer-open { overflow: hidden; }
+@keyframes viewerIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+
 /* ---------- Responsive & accessibility ---------- */
 @media (max-width: 400px) {
   .card { padding: 20px 16px; }
