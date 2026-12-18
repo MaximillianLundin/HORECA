@@ -24,7 +24,7 @@ window.currentLang = localStorage.getItem('cafestation_lang') || 'en';   // Engl
 let KB = null;                       // knowledge base for current language
 let currentProduct = 'cafe_station';
 let currentPurifier = null;          // 'spirit' | 'other' | null — asked every session, after the product
-let history = [];                    // stack of targets: 'home' | 'product' | 'purifier' | 'ask' | 'intake' | 'maintenance' | 'install' | 'step:x' | 'solution:y' | 'end:z'
+let history = [];                    // stack of targets: 'home' | 'product' | 'purifier' | 'ask' | 'intake' | 'maintenance' | 'maintenance:<product>[:<page>]' | 'install' | 'install:<product>' | 'step:x' | 'solution:y' | 'end:z'
 let intakeText = '';                 // what the user typed on the "What's happening?" screen
 let intakeMatches = [];              // scored issue matches for intakeText
 let matchBanner = null;              // { title } shown once on the first step after an automatic match
@@ -115,10 +115,12 @@ function pickerStrings() {
       contact_attach: 'Bifoga en skärmbild av About-sidan i Bluewater Serve-appen och ett foto på hela systemet.',
       mode_h: 'Hur kan vi hjälpa dig?', mode_sub: 'Välj vad du vill göra',
       tile_support: 'Support', tile_support_sub: 'Felsök ditt system',
-      tile_maintenance: 'Underhållsguide', tile_maintenance_sub: 'Dagliga kontroller och Coffee Rock-byte',
-      tile_install: 'Installationsvideor', tile_install_sub: 'Hela installationen, kapitel för kapitel',
-      // product picker
-      product_h: 'Vilken produkt behöver du hjälp med?', product_sub: 'Välj produkt för att fortsätta', product_tap: 'Tryck för att börja',
+      tile_maintenance: 'Underhållsguide', tile_maintenance_sub: 'Rutinkontroller och rengöring',
+      tile_install: 'Installationsvideor', tile_install_sub: 'Installera steg för steg',
+      // product pickers (one per section; texts stay generic until a product is chosen)
+      product_h: 'Vilken produkt behöver du hjälp med?', product_sub: 'Välj produkt för att börja felsöka', product_tap: 'Tryck för att börja',
+      maint_h: 'Vilken produkt underhåller du?', maint_sub: 'Välj produkt för att se underhållsguiden', maint_tap: 'Tryck för att öppna guiden',
+      install_h: 'Vilken produkt installerar du?', install_sub: 'Välj produkt för att se installationsvideorna', install_tap: 'Tryck för att titta',
       // ask
       ask_title: 'Vad händer?',
       ask_placeholder: 'T.ex. "TDS stämmer inte" eller "Lampor blinkar"',
@@ -142,8 +144,6 @@ function pickerStrings() {
       purifier_pro: 'Bluewater PRO', purifier_spirit: 'Bluewater Spirit', purifier_cleone: 'Bluewater Cleone',
       purifier_spirit_sub: 'Bluewaters egen reningsstation', purifier_other: 'Annat märke', purifier_other_sub: 'Reningsstation från annan leverantör',
       purifier_unknown: 'Vet ej',
-      // installation picker
-      install_h: 'Vilken produkt installerar du?', install_sub: 'Välj produkt för att se installationsvideo',
       soon: 'Kommer snart',
       // solution / end
       did_it_work: 'Fungerade det?', step_done: 'Markera som klar',
@@ -166,10 +166,12 @@ function pickerStrings() {
       contact_attach: 'Attach a screenshot of the About page in the Bluewater Serve app and a photo of the whole system.',
       mode_h: 'What can we help you with?', mode_sub: 'Choose what you want to do',
       tile_support: 'Support', tile_support_sub: 'Troubleshoot your system',
-      tile_maintenance: 'Maintenance guide', tile_maintenance_sub: 'Daily checks and Coffee Rock replacement',
-      tile_install: 'Installation videos', tile_install_sub: 'The full installation, chapter by chapter',
-      // product picker
-      product_h: 'Which product do you need help with?', product_sub: 'Choose a product to continue', product_tap: 'Tap to start',
+      tile_maintenance: 'Maintenance guide', tile_maintenance_sub: 'Routine checks and cleaning',
+      tile_install: 'Installation videos', tile_install_sub: 'Install step by step',
+      // product pickers (one per section; texts stay generic until a product is chosen)
+      product_h: 'Which product do you need help with?', product_sub: 'Choose a product to start troubleshooting', product_tap: 'Tap to start',
+      maint_h: 'Which product are you maintaining?', maint_sub: 'Choose a product to open its guide', maint_tap: 'Tap to open the guide',
+      install_h: 'Which product are you installing?', install_sub: 'Choose a product to watch its videos', install_tap: 'Tap to watch',
       // ask
       ask_title: "What's happening?",
       ask_placeholder: 'e.g. "TDS is wrong" or "Lights blinking"',
@@ -193,8 +195,6 @@ function pickerStrings() {
       purifier_pro: 'Bluewater PRO', purifier_spirit: 'Bluewater Spirit', purifier_cleone: 'Bluewater Cleone',
       purifier_spirit_sub: "Bluewater's own purifier", purifier_other: 'Other brand', purifier_other_sub: 'Purifier from another supplier',
       purifier_unknown: "Don't know",
-      // installation picker
-      install_h: 'Which product are you installing?', install_sub: 'Choose a product to watch the installation video',
       soon: 'Coming soon',
       // solution / end
       did_it_work: 'Did it work?', step_done: 'Mark as done',
@@ -528,19 +528,18 @@ function goBack() {
 function renderTarget(target) {
   renderTrail();
   if (target === 'home' || target === 'mode') return renderHome();
-  if (target === 'product') return renderProductPicker();
+  if (target === 'product') return renderProductPicker('support');
   if (target === 'purifier') return renderPurifierPicker();
   if (target === 'ask' || target === 'start' || target === 'describe') return renderAsk();
   if (target === 'edu') return renderEduPicker();
   if (target === 'edu:cafe_station') return renderEduCafeStation();
   if (target === 'intake') return renderIntake();
-  if (target === 'maintenance') return renderMaintenance();
-  if (target === 'maintenance:tank') return renderTankCleaning();
-  if (target === 'maintenance:mineral') return renderMineralTubeCleaning();
-  if (target === 'install') return renderInstallationPicker();
-  if (target === 'install:cafe_station') return renderInstallationVideo();
+  if (target === 'maintenance') return renderProductPicker('maintenance');
+  if (target === 'install') return renderProductPicker('install');
   if (target === 'privacy') return renderPrivacy();
-  const [kind, id] = target.split(':');
+  const [kind, id, page] = target.split(':');
+  if (kind === 'maintenance') return renderMaintenance(id, page);
+  if (kind === 'install') return renderInstallation(id);
   if (kind === 'step') {
     const node = KB.diagnostic_steps[id];
     if (node && node.type === 'checklist') return renderChecklist(id);
@@ -711,24 +710,68 @@ function updatePrivacyLink() {
   a.onclick = (e) => { e.preventDefault(); if (history[history.length - 1] !== 'privacy') navTo('privacy'); window.scrollTo({ top: 0 }); };
 }
 
-// Support step 1: which product
-function renderProductPicker() {
+// ==========================================
+// PRODUCTS — one list, one picker, used by Support, Maintenance guide and Installation videos
+// ==========================================
+// To add a product: add it here and list it under the sections it belongs to.
+// It shows as "Coming soon" in a section until it has content there (see sectionHasProduct).
+const PRODUCTS = {
+  cafe_station:     { name: 'Café Station',     fullName: 'Café Station 1™', icon: 'cup' },
+  brew_station:     { name: 'Brew Station',     icon: 'kettle' },
+  bluewater_pro:    { name: 'Bluewater PRO',    icon: 'monitor' },
+  bluewater_spirit: { name: 'Bluewater Spirit', icon: 'drop' },
+};
+// Products each section lists, in display order
+const SECTION_PRODUCTS = {
+  support:     ['cafe_station', 'bluewater_spirit', 'brew_station'],
+  maintenance: ['cafe_station', 'bluewater_spirit', 'brew_station'],
+  install:     ['cafe_station', 'brew_station', 'bluewater_pro', 'bluewater_spirit'],
+};
+// Content per product. Add an entry here when a product gets a maintenance guide or installation videos.
+const MAINTENANCE_GUIDES = {
+  cafe_station: { guide: renderCafeStationMaintenance, pages: { tank: renderTankCleaning, mineral: renderMineralTubeCleaning } },
+};
+const INSTALL_GUIDES = {
+  cafe_station: renderCafeStationInstallation,
+};
+function sectionHasProduct(section, id) {
+  if (section === 'support') return id === 'cafe_station';   // the knowledge base covers Café Station only
+  if (section === 'maintenance') return !!MAINTENANCE_GUIDES[id];
+  if (section === 'install') return !!INSTALL_GUIDES[id];
+  return false;
+}
+function openProduct(section, id) {
+  if (section === 'support') {
+    currentProduct = id; currentPurifier = null;
+    return navTo('purifier', { question: pickerStrings().product_h, answer: PRODUCTS[id].name });
+  }
+  navTo(section + ':' + id);
+}
+
+// Step 1 in every section: which product. Everything shown up to and including this screen is generic.
+function renderProductPicker(section) {
   animateCard();
   const L = pickerStrings();
+  const T = {
+    support:     { h: L.product_h, sub: L.product_sub, tap: L.product_tap },
+    maintenance: { h: L.maint_h,   sub: L.maint_sub,   tap: L.maint_tap },
+    install:     { h: L.install_h, sub: L.install_sub, tap: L.install_tap },
+  }[section];
+  const ids = SECTION_PRODUCTS[section];
   cardEl().innerHTML = `
     ${backBtnHtml()}
-    <h2>${esc(L.product_h)}</h2>
-    <p>${esc(L.product_sub)}</p>
+    <h2>${esc(T.h)}</h2>
+    <p>${esc(T.sub)}</p>
     <div class="tiles">
-      ${tileHtml('prodCafe', ICON.cup, 'Café Station', L.product_tap)}
-      ${soonTileHtml('Bluewater Spirit', ICON.drop)}
-      ${soonTileHtml('Brew Station', ICON.kettle)}
+      ${ids.map(id => sectionHasProduct(section, id)
+        ? tileHtml('prod_' + id, ICON[PRODUCTS[id].icon], PRODUCTS[id].name, T.tap)
+        : soonTileHtml(PRODUCTS[id].name, ICON[PRODUCTS[id].icon])).join('')}
     </div>`;
   bindBack();
-  document.getElementById('prodCafe').onclick = () => {
-    currentProduct = 'cafe_station'; currentPurifier = null;
-    navTo('purifier', { question: L.product_h, answer: 'Café Station' });
-  };
+  ids.forEach(id => {
+    const el = document.getElementById('prod_' + id);
+    if (el) el.onclick = () => openProduct(section, id);
+  });
 }
 
 // Support step 2: which purifier (asked every session)
@@ -854,7 +897,14 @@ function renderIntake() {
 // ==========================================
 // GUIDES
 // ==========================================
-function renderMaintenance() {
+// Maintenance: 'maintenance:<product>' opens that product's guide, 'maintenance:<product>:<page>' one of its sub-pages
+function renderMaintenance(productId, page) {
+  const g = MAINTENANCE_GUIDES[productId];
+  if (!g) return renderProductPicker('maintenance');
+  return (page && g.pages && g.pages[page]) ? g.pages[page]() : g.guide();
+}
+
+function renderCafeStationMaintenance() {
   animateCard();
   const sv = isSv();
   const title = sv ? 'Underhållsguide' : 'Maintenance guide';
@@ -901,6 +951,7 @@ function renderMaintenance() {
   const li = items => items.map(i => `<li>${esc(i)}</li>`).join('');
   cardEl().innerHTML = `
     ${backBtnHtml()}
+    <p class="eyebrow">${esc(PRODUCTS.cafe_station.fullName)}</p>
     <h2>${esc(title)}</h2>
     <p>${esc(intro)}</p>
     <div class="maint-section">
@@ -922,8 +973,8 @@ function renderMaintenance() {
     </div>
     <div class="callout callout-info">${ICON.info}<span>${esc(techNote)}</span></div>`;
   bindBack();
-  document.getElementById('tankCleaningBtn').onclick = () => navTo('maintenance:tank');
-  document.getElementById('mineralCleaningBtn').onclick = () => navTo('maintenance:mineral');
+  document.getElementById('tankCleaningBtn').onclick = () => navTo('maintenance:cafe_station:tank');
+  document.getElementById('mineralCleaningBtn').onclick = () => navTo('maintenance:cafe_station:mineral');
 }
 
 // Quarterly cleaning of the pressureless tank (own page, opened from the Maintenance guide)
@@ -1029,30 +1080,10 @@ function renderCleaningPage(c) {
   bindBack();
 }
 
-function renderInstallationPicker() {
-  animateCard();
-  const L = pickerStrings();
-  const soon = (name, icon) => `
-      <button class="tile disabled" disabled aria-disabled="true">
-        <span class="tile-ic">${icon}</span>
-        <span class="tile-text"><span class="tile-title">${esc(name)}</span><span class="tile-sub">${esc(L.soon)}</span></span>
-      </button>`;
-  cardEl().innerHTML = `
-    ${backBtnHtml()}
-    <h2>${esc(L.install_h)}</h2>
-    <p>${esc(L.install_sub)}</p>
-    <div class="tiles">
-      <button class="tile" id="installCafe">
-        <span class="tile-ic">${ICON.cup}</span>
-        <span class="tile-text"><span class="tile-title">Café Station</span><span class="tile-sub">${esc(L.tile_install_sub)}</span></span>
-        ${ICON.chevron}
-      </button>
-      ${soon('Brew Station', ICON.kettle)}
-      ${soon('Bluewater PRO', ICON.monitor)}
-      ${soon('Bluewater Spirit', ICON.drop)}
-    </div>`;
-  bindBack();
-  document.getElementById('installCafe').onclick = () => navTo('install:cafe_station');
+// Installation: 'install:<product>' opens that product's videos
+function renderInstallation(productId) {
+  const render = INSTALL_GUIDES[productId];
+  return render ? render() : renderProductPicker('install');
 }
 
 // Full installation video and its chapter clips (all Unlisted on Vimeo; the ?h= hash is required).
@@ -1075,7 +1106,7 @@ const INSTALL_CHAPTERS = [
   { id: '1162167862', hash: 'c05ec3f69f', en: 'Pressureless tank overfilling', sv: 'Trycklös tank överfylls' },
 ];
 
-function renderInstallationVideo() {
+function renderCafeStationInstallation() {
   animateCard();
   const L = pickerStrings();
   const sv = isSv();
