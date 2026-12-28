@@ -150,6 +150,7 @@ function pickerStrings() {
       copy_summary: 'Kopiera sammanfattning', copied: 'Kopierat', diag_label: 'Diagnostikväg', attach_label: 'Bifoga',
       mail_preview: 'Förhandsvisning av mejlet', still_need_help: 'Behöver du ändå hjälp?',
       back: 'Tillbaka', home: 'Start', chapters: 'Kapitel', full_video: 'Hela installationsvideon',
+      watch_video: 'Se videon', close: 'Stäng',
       // privacy
       privacy_short: 'För att förbättra guiden loggar vi vilka steg du klickar på och vilken typ av webbläsare du använder. Inga namn eller kontaktuppgifter samlas in.',
       privacy_link: 'Integritetsmeddelande', privacy_footer: 'Integritet',
@@ -201,6 +202,7 @@ function pickerStrings() {
       copy_summary: 'Copy summary', copied: 'Copied', diag_label: 'Diagnostic path', attach_label: 'Please attach',
       mail_preview: 'Email preview', still_need_help: 'Still need help?',
       back: 'Back', home: 'Home', chapters: 'Chapters', full_video: 'Full installation video',
+      watch_video: 'Watch the video', close: 'Close',
       // privacy
       privacy_short: 'To improve this guide we log which steps you tap and the type of browser you use. No names or contact details are collected.',
       privacy_link: 'Privacy notice', privacy_footer: 'Privacy',
@@ -237,6 +239,8 @@ const ICON = (() => {
     search: w('<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>', 22),
     tool: w('<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>', 22),
     play: w('<circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z"/>', 22),
+    playSolid: w('<path d="M9 6.5v11l9-5.5z" fill="currentColor"/>', 26),
+    close: w('<path d="M6 6l12 12M18 6L6 18"/>', 22),
     clock: w('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', 18),
     calendar: w('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/>', 18),
     bottle: w('<path d="M9 3h6l1 4H8z"/><path d="M8 7v13a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V7"/><path d="M12 11v6"/>', 18),
@@ -356,6 +360,71 @@ function videoEmbed(v) {
   if (!v || !v.vimeo_id) return '';
   return videoFrame(vimeoSrc(v.vimeo_id, v.vimeo_hash));
 }
+
+// A video that opens full screen: a tile on the page, and the player in a layer on top of the app
+// with a close button that always stays in the top left corner. The player only loads when the tile is tapped.
+function videoTileHtml(v, title) {
+  if (!v || !v.id) return '';
+  const L = pickerStrings();
+  return `<button class="video-tile" type="button" data-video-id="${esc(v.id)}" data-video-hash="${esc(v.hash || '')}" data-video-title="${esc(title || '')}">
+    <span class="video-tile-play">${ICON.playSolid}</span>
+    <span class="video-tile-label">${esc(L.watch_video)}</span>
+  </button>`;
+}
+function bindVideoTiles() {
+  cardEl().querySelectorAll('.video-tile').forEach(b => {
+    b.onclick = () => openVideo({ id: b.dataset.videoId, hash: b.dataset.videoHash }, b.dataset.videoTitle);
+  });
+}
+let videoOpener = null;
+function fullscreenEl() { return document.fullscreenElement || document.webkitFullscreenElement || null; }
+function openVideo(v, title) {
+  if (document.getElementById('videoOverlay')) return;
+  const L = pickerStrings();
+  const label = title || L.watch_video;
+  videoOpener = document.activeElement;
+  const ov = document.createElement('div');
+  ov.id = 'videoOverlay';
+  ov.className = 'video-overlay';
+  ov.setAttribute('role', 'dialog');
+  ov.setAttribute('aria-modal', 'true');
+  ov.setAttribute('aria-label', label);
+  // The player gets no "fullscreen" permission of its own: this layer is the full screen,
+  // so the player can never cover the close button.
+  ov.innerHTML = `<iframe src="${esc(vimeoSrc(v.id, v.hash) + '&autoplay=1&title=0&byline=0&portrait=0')}" title="${esc(label)}" allow="autoplay; encrypted-media"></iframe>
+    <button class="video-close" type="button" id="videoCloseBtn" aria-label="${esc(L.close)}">${ICON.close}</button>`;
+  document.body.appendChild(ov);
+  document.body.classList.add('viewer-open');
+  const closeBtn = document.getElementById('videoCloseBtn');
+  closeBtn.onclick = () => closeVideo(false);
+  try { closeBtn.focus(); } catch (e) {}
+  // Real full screen where the browser offers it. Where it does not (iPhone), the layer still covers the whole page.
+  const goFull = ov.requestFullscreen || ov.webkitRequestFullscreen;
+  if (goFull) { try { const p = goFull.call(ov); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
+  // A step in the browser's own history, so the phone's back button closes the video
+  try { window.history.pushState({ video: true }, ''); } catch (e) {}
+  resetInactivityTimer();
+}
+function closeVideo(fromBackButton) {
+  const ov = document.getElementById('videoOverlay');
+  if (!ov) return;
+  if (fullscreenEl()) {
+    const leave = document.exitFullscreen || document.webkitExitFullscreen;
+    if (leave) { try { const p = leave.call(document); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
+  }
+  ov.remove();   // taking the player away also stops the video
+  document.body.classList.remove('viewer-open');
+  if (!fromBackButton) { try { if (window.history.state && window.history.state.video) window.history.back(); } catch (e) {} }
+  if (videoOpener && document.contains(videoOpener)) { try { videoOpener.focus(); } catch (e) {} }
+  videoOpener = null;
+  resetInactivityTimer();
+}
+window.addEventListener('popstate', () => closeVideo(true));
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeVideo(false); });
+// Leaving full screen (Esc, or the phone's back gesture) closes the video too
+['fullscreenchange', 'webkitfullscreenchange'].forEach(ev => {
+  document.addEventListener(ev, () => { if (!fullscreenEl()) closeVideo(false); });
+});
 function safetyHtml(text) {
   return `<div class="callout callout-safety">${ICON.warn}<span>${esc(text)}</span></div>`;
 }
@@ -977,10 +1046,17 @@ function renderCafeStationMaintenance() {
   document.getElementById('mineralCleaningBtn').onclick = () => navTo('maintenance:cafe_station:mineral');
 }
 
+// Videos at the top of the quarterly cleaning pages (Unlisted on Vimeo; the ?h= hash is required).
+const CLEANING_VIDEOS = {
+  tank:    { id: '1258342501', hash: '9488b94367' },   // "How to clean the pressureless tank"
+  mineral: { id: '1258342090', hash: 'd5c0e8e9b2' },   // "Cleaning of mineral tube"
+};
+
 // Quarterly cleaning of the pressureless tank (own page, opened from the Maintenance guide)
 function tankCleaningContent(sv) {
   return {
     title: sv ? 'Rengöring av tank' : 'Cleaning of tank',
+    video: CLEANING_VIDEOS.tank,
     note: sv ? 'Görs kvartalsvis.' : 'Do this quarterly.',
     // An item can be a plain string, or { text, important: true } to show it large and bold.
     groups: sv ? [
@@ -1034,6 +1110,7 @@ function tankCleaningContent(sv) {
 function mineralTubeCleaningContent(sv) {
   return {
     title: sv ? 'Rengöring av mineralslang' : 'Cleaning of mineral tube',
+    video: CLEANING_VIDEOS.mineral,
     note: sv ? 'Kontrollera slangen kvartalsvis. Om det finns kristallbildning, följ instruktionen nedan.' : 'Check the tube quarterly. If there is any crystallization, follow the procedure below.',
     groups: sv ? [
     { title: '', items: [
@@ -1075,9 +1152,11 @@ function renderCleaningPage(c) {
   cardEl().innerHTML = `
     ${backBtnHtml()}
     <h2>${esc(c.title)}</h2>
+    ${videoTileHtml(c.video, c.title)}
     <p>${esc(c.note)}</p>
     ${groupsHtml}`;
   bindBack();
+  bindVideoTiles();
 }
 
 // Installation: 'install:<product>' opens that product's videos
